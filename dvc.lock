@@ -1,0 +1,19 @@
+schema: '2.0'
+stages:
+  split:
+    cmd: python src/split_data.py
+    deps:
+    - path: data/raw/hour.csv
+      hash: md5
+      md5: d50bd5a6f55131e72a7bedc334e2fce1
+      size: 1156736
+    - path: src/split_data.py
+      hash: md5
+      md5: 40e4df1b4f471f22c3206887da3e5f6c
+      size: 4079
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 8bb081a2c162a75442c8eb3615b5dcbb.dir
+      size: 1144426
+      nfiles: 2
