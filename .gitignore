@@ -1,0 +1,5 @@
+interview-notes.md
+technical-notes.md
+.venv/
+.DS_Store
+__pycache__/
