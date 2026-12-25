@@ -6,3 +6,13 @@ stages:
     - src/split_data.py
     outs:
     - data/processed
+  train:
+    cmd: python src/train.py
+    deps:
+    - data/processed/reference.csv
+    - src/train.py
+    params:
+    - train
+    metrics:
+    - metrics/train.json:
+        cache: false

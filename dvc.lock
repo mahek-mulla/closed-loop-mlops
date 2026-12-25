@@ -17,3 +17,27 @@ stages:
       md5: 8bb081a2c162a75442c8eb3615b5dcbb.dir
       size: 1144426
       nfiles: 2
+  train:
+    cmd: python src/train.py
+    deps:
+    - path: data/processed/reference.csv
+      hash: md5
+      md5: fc7d423afbce5699a61ac1a8acc533b8
+      size: 562742
+    - path: src/train.py
+      hash: md5
+      md5: 7d98e0a4430c7e51efc415368c8b1669
+      size: 9394
+    params:
+      params.yaml:
+        train:
+          val_fraction: 0.2
+          max_iter: 300
+          learning_rate: 0.05
+          max_depth: 8
+          random_state: 42
+    outs:
+    - path: metrics/train.json
+      hash: md5
+      md5: 0de6c23f66bc52dcf23ac981790aec18
+      size: 88

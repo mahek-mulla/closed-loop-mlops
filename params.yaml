@@ -1,0 +1,8 @@
+# Settings for the pipeline. DVC tracks these values: changing one reruns only
+# the stages that use it, and the values are versioned in Git with the code.
+train:
+  val_fraction: 0.2     # share of 2011 (the latest part) held back for validation
+  max_iter: 300         # number of trees
+  learning_rate: 0.05   # how much each new tree may correct the previous ones
+  max_depth: 8          # how complex each tree may get
+  random_state: 42      # fixed seed: same data + same settings = same model

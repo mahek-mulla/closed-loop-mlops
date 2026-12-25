@@ -16,11 +16,12 @@ Steps:
   4. Train a gradient boosting model on the first 80% and measure it on the last 20%.
   5. Log everything to MLflow, so this run can be compared with every other run.
 
-Run from the project root:
+Run from the project root (normally via `dvc repro`):
     python src/train.py
 """
 
 import argparse
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -44,13 +45,14 @@ FEATURES = [
 ]
 TARGET = "cnt"
 
-# Hyperparameters: settings of the model that we choose, not ones it learns.
-# They're constants for now; in the next step they move into a params.yaml file.
-VAL_FRACTION = 0.2      # share of 2011 (the latest part) held back for validation
-MAX_ITER = 300          # number of trees
-LEARNING_RATE = 0.05    # how much each new tree is allowed to correct the previous ones
-MAX_DEPTH = 8           # how complex each tree may get
-RANDOM_STATE = 42       # fixed seed: same data + same settings = same model
+# Hyperparameters (settings we choose, not ones the model learns) live in params.yaml,
+# not in the code. DVC tracks that file, so changing a value reruns training, and the
+# values are versioned in Git together with the code.
+PARAMS_FILE = Path("params.yaml")
+
+# Training writes its headline numbers here too, so DVC can show and compare them
+# across commits with `dvc metrics show` / `dvc metrics diff` (MLflow has the full detail).
+METRICS_FILE = Path("metrics/train.json")
 
 
 # Where the MLflow server is. An environment variable can override it later (e.g. in CI),
@@ -72,6 +74,13 @@ def load_data(path: Path) -> pd.DataFrame:
     # The split script already sorted the rows, but sorting again makes this script
     # safe on its own: the time-based validation split below depends on the order.
     return df.sort_values(["dteday", "hr"]).reset_index(drop=True)
+
+
+def load_params(path: Path = PARAMS_FILE) -> dict:
+    """Read the 'train' section of params.yaml."""
+    if not path.exists():
+        raise FileNotFoundError(f"{path} not found.")
+    return yaml.safe_load(path.read_text())["train"]
 
 
 def git_commit() -> str:
@@ -111,8 +120,9 @@ def time_split(df: pd.DataFrame, val_fraction: float) -> tuple[pd.DataFrame, pd.
 
 def main() -> None:
     args = parse_args()
+    params = load_params()
     df = load_data(args.input)
-    train_df, val_df = time_split(df, VAL_FRACTION)
+    train_df, val_df = time_split(df, params["val_fraction"])
 
     # Separate inputs (X) from the answer (y). This X / y naming is the usual convention.
     X_train, y_train = train_df[FEATURES], train_df[TARGET]
@@ -131,10 +141,10 @@ def main() -> None:
 
     # --- Model --------------------------------------------------------------
     model = HistGradientBoostingRegressor(
-        max_iter=MAX_ITER,
-        learning_rate=LEARNING_RATE,
-        max_depth=MAX_DEPTH,
-        random_state=RANDOM_STATE,
+        max_iter=params["max_iter"],
+        learning_rate=params["learning_rate"],
+        max_depth=params["max_depth"],
+        random_state=params["random_state"],
     )
     model.fit(X_train, y_train)            # learning happens here
     val_pred = model.predict(X_val)        # predictions for rows it has never seen
@@ -147,6 +157,14 @@ def main() -> None:
     print(f"model MAE                    : {model_mae:6.1f} bikes/hour")
     print(f"improvement over baseline    : {improvement:6.1%}")
 
+    # Small metrics file for DVC (json.dumps keeps it readable in Git diffs).
+    METRICS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    METRICS_FILE.write_text(json.dumps({
+        "val_mae": round(model_mae, 3),
+        "baseline_mae": round(baseline_mae, 3),
+        "improvement_over_baseline": round(improvement, 4),
+    }, indent=2) + "\n")
+
     # --- Track in MLflow ----------------------------------------------------
     mlflow.set_tracking_uri(TRACKING_URI)   # connect to the server (client/server)
     mlflow.set_experiment(EXPERIMENT_NAME)  # group runs; created on first use
@@ -156,11 +174,7 @@ def main() -> None:
     with mlflow.start_run() as run:
         # Parameters: what I chose before training.
         mlflow.log_params({
-            "max_iter": MAX_ITER,
-            "learning_rate": LEARNING_RATE,
-            "max_depth": MAX_DEPTH,
-            "random_state": RANDOM_STATE,
-            "val_fraction": VAL_FRACTION,
+            **params,                       # everything from params.yaml
             "n_features": len(FEATURES),
             "train_rows": len(train_df),
         })
