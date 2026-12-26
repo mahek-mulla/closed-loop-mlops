@@ -26,8 +26,8 @@ stages:
       size: 562742
     - path: src/train.py
       hash: md5
-      md5: 7d98e0a4430c7e51efc415368c8b1669
-      size: 9394
+      md5: 9b50b4510ae0d88e366d1eb8c1192d46
+      size: 9997
     params:
       params.yaml:
         train:
@@ -41,3 +41,37 @@ stages:
       hash: md5
       md5: 0de6c23f66bc52dcf23ac981790aec18
       size: 88
+    - path: outputs/train_run.json
+      hash: md5
+      md5: 8e3f2479138759e12d36d26198b71e0d
+      size: 114
+  promote:
+    cmd: python src/promote.py
+    deps:
+    - path: data/processed/reference.csv
+      hash: md5
+      md5: fc7d423afbce5699a61ac1a8acc533b8
+      size: 562742
+    - path: outputs/train_run.json
+      hash: md5
+      md5: 8e3f2479138759e12d36d26198b71e0d
+      size: 114
+    - path: src/promote.py
+      hash: md5
+      md5: 2c03f515d7bfcbc08a2c6542f5249768
+      size: 6004
+    - path: src/train.py
+      hash: md5
+      md5: 9b50b4510ae0d88e366d1eb8c1192d46
+      size: 9997
+    params:
+      params.yaml:
+        promote:
+          model_name: bike-demand-model
+          alias: champion
+          min_improvement: 0.01
+    outs:
+    - path: metrics/promote.json
+      hash: md5
+      md5: ad86fd951a371789c0c4f5205c046c3d
+      size: 125

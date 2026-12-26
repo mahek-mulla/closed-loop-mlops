@@ -6,3 +6,8 @@ train:
   learning_rate: 0.05   # how much each new tree may correct the previous ones
   max_depth: 8          # how complex each tree may get
   random_state: 42      # fixed seed: same data + same settings = same model
+
+promote:
+  model_name: bike-demand-model   # name in the MLflow model registry
+  alias: champion                 # label on the version that's in production
+  min_improvement: 0.01           # challenger must be at least 1% better than the champion

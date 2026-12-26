@@ -16,3 +16,18 @@ stages:
     metrics:
     - metrics/train.json:
         cache: false
+    outs:
+    - outputs/train_run.json:
+        cache: false
+  promote:
+    cmd: python src/promote.py
+    deps:
+    - data/processed/reference.csv
+    - outputs/train_run.json
+    - src/promote.py
+    - src/train.py
+    params:
+    - promote
+    metrics:
+    - metrics/promote.json:
+        cache: false

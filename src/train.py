@@ -54,6 +54,10 @@ PARAMS_FILE = Path("params.yaml")
 # across commits with `dvc metrics show` / `dvc metrics diff` (MLflow has the full detail).
 METRICS_FILE = Path("metrics/train.json")
 
+# Which MLflow run this training produced. The promote stage reads it to find the new
+# model (the "challenger"). It's a DVC output, so promote reruns whenever training does.
+RUN_INFO_FILE = Path("outputs/train_run.json")
+
 
 # Where the MLflow server is. An environment variable can override it later (e.g. in CI),
 # so the same script works anywhere without code changes.
@@ -101,10 +105,11 @@ def data_version(lock_file: Path = Path("dvc.lock")) -> str:
     """The DVC hash of data/processed, read from dvc.lock: which data this run trained on."""
     if not lock_file.exists():
         return "unknown"
-    lock = yaml.safe_load(lock_file.read_text())
-    for out in lock["stages"]["split"]["outs"]:
-        if out["path"] == "data/processed":
-            return out["md5"]
+    lock = yaml.safe_load(lock_file.read_text()) or {}
+    # .get() instead of [...]: a missing entry gives "unknown" instead of crashing training.
+    for out in lock.get("stages", {}).get("split", {}).get("outs", []):
+        if out.get("path") == "data/processed":
+            return out.get("md5", "unknown")
     return "unknown"
 
 
@@ -209,6 +214,12 @@ def main() -> None:
                 "sklearn.ensemble._hist_gradient_boosting.predictor.TreePredictor",
             ],
         )
+
+        RUN_INFO_FILE.parent.mkdir(parents=True, exist_ok=True)
+        RUN_INFO_FILE.write_text(json.dumps({
+            "run_id": run.info.run_id,
+            "model_uri": f"runs:/{run.info.run_id}/model",
+        }, indent=2) + "\n")
 
         print(f"\nMLflow run: {run.info.run_id}")
         print(f"View it at  {TRACKING_URI}/#/experiments/{run.info.experiment_id}/runs/{run.info.run_id}")
