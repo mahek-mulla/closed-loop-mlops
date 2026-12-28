@@ -1,0 +1,55 @@
+# CI: on every push and pull request, run the tests; if they pass, build the image.
+# Runs on GitHub's servers (fresh Ubuntu machine each time), not on my Mac.
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      # 1. Get the repository's code onto the runner.
+      - uses: actions/checkout@v4
+
+      # 2. Same Python version as the venv and the Docker image.
+      #    cache: pip reuses downloaded packages between runs (keyed on the requirements files).
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: |
+            serving/requirements.txt
+            tests/requirements.txt
+
+      # 3. Only what the tests need, not the 150-package dev environment.
+      - name: Install dependencies
+        run: pip install -r tests/requirements.txt
+
+      # 4. If any test fails, this step fails, the job fails, and the build job never runs.
+      - name: Run tests
+        run: pytest -v
+
+  build:
+    # Only build an image from code that passed the tests.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Buildx = Docker's modern builder; needed for the layer cache below.
+      - uses: docker/setup-buildx-action@v3
+
+      # Build the image (don't push it anywhere yet). The tag is the commit SHA, so every
+      # image can be traced to the exact code it was built from. The GitHub Actions cache
+      # stores layers between runs: same layer-caching idea as on my Mac.
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: serving
+          push: false
+          tags: bike-api:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
