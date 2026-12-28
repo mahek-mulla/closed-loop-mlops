@@ -1,0 +1,12 @@
+# Only what the prediction service needs at runtime, pinned to the versions the
+# model was trained with. The project's root requirements.txt also has DVC, the full
+# MLflow server etc. (150+ packages): none of that belongs in the serving image.
+fastapi==0.168.4
+uvicorn==0.58.0
+pydantic==2.14.4
+mlflow-skinny==3.19.0   # MLflow client only (no server/UI): enough to load models
+scikit-learn==1.10.0    # same version as in training, or loading may fail/behave differently
+skops==0.16.0           # format MLflow saved the model in
+pandas==3.1.2
+numpy==2.5.5
+scipy==1.18.1
