@@ -1,0 +1,14 @@
+# Service = one stable address in front of all bike-api pods.
+# Pods come and go (and get new IPs each time); the Service name stays the same and
+# load-balances across whichever pods are currently READY.
+apiVersion: v1
+kind: Service
+metadata:
+  name: bike-api
+spec:
+  type: ClusterIP              # reachable inside the cluster; from the Mac via port-forward
+  selector:
+    app: bike-api              # send traffic to pods with this label
+  ports:
+    - port: 80                 # the Service's port
+      targetPort: 8000         # the container's port

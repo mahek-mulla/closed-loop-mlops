@@ -1,0 +1,56 @@
+# Deployment = the desired state for the prediction API:
+# "always keep 2 healthy copies (pods) of this container running".
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bike-api
+  labels:
+    app: bike-api
+spec:
+  replicas: 2                      # two copies: if one dies, the other keeps serving
+  selector:
+    matchLabels:
+      app: bike-api                # this Deployment manages pods carrying this label
+  template:                        # the blueprint for every pod it creates
+    metadata:
+      labels:
+        app: bike-api
+    spec:
+      containers:
+        - name: api
+          image: bike-api:0.1
+          # Use the image loaded into the node; never try to download it.
+          # (Default for a fixed tag anyway; written out so it's explicit.)
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+          env:
+            # Same setting as `docker run -e ...`: where the MLflow server is.
+            - name: MLFLOW_TRACKING_URI
+              value: "http://host.docker.internal:5001"
+          # Resources: "requests" = what the scheduler reserves for the pod,
+          # "limits" = the most it may use (above the memory limit it gets killed).
+          resources:
+            requests:
+              cpu: 100m            # 0.1 of a CPU core
+              memory: 256Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
+          # Readiness: "may this pod receive traffic yet?" Until /health answers 200
+          # (i.e. the model is loaded), the Service sends it no requests.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          # Liveness: "is this pod still alive?" If /health fails 3 times in a row,
+          # Kubernetes restarts the container.
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+            initialDelaySeconds: 20
+            periodSeconds: 10
+            failureThreshold: 3
