@@ -5,3 +5,4 @@ technical-notes.md
 __pycache__/
 mlflow.db
 mlartifacts/
+.pytest_cache/
