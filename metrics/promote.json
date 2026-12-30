@@ -1,7 +1,7 @@
 {
   "promoted": 1,
-  "challenger_version": 1,
-  "challenger_mae": 31.492,
-  "champion_mae": null,
-  "baseline_mae": 57.151
+  "challenger_version": 2,
+  "challenger_mae": 44.696,
+  "champion_mae": 88.265,
+  "baseline_mae": 107.505
 }

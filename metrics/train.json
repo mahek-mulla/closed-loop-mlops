@@ -1,5 +1,5 @@
 {
-  "val_mae": 31.492,
-  "baseline_mae": 57.151,
-  "improvement_over_baseline": 0.449
+  "val_mae": 44.696,
+  "baseline_mae": 107.505,
+  "improvement_over_baseline": 0.5842
 }

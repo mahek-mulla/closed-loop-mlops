@@ -1,7 +1,7 @@
 schema: '2.0'
 stages:
   split:
-    cmd: python src/split_data.py
+    cmd: python src/split_data.py --cutoff 2012-07-01
     deps:
     - path: data/raw/hour.csv
       hash: md5
@@ -11,10 +11,13 @@ stages:
       hash: md5
       md5: 40e4df1b4f471f22c3206887da3e5f6c
       size: 4079
+    params:
+      params.yaml:
+        split.cutoff: '2012-07-01'
     outs:
     - path: data/processed
       hash: md5
-      md5: 8bb081a2c162a75442c8eb3615b5dcbb.dir
+      md5: d52bd137be574e5abf84a6d2c69cac07.dir
       size: 1144426
       nfiles: 2
   train:
@@ -22,15 +25,16 @@ stages:
     deps:
     - path: data/processed/reference.csv
       hash: md5
-      md5: fc7d423afbce5699a61ac1a8acc533b8
-      size: 562742
+      md5: 11e40c60d906dcbd0ebad321fcd221e0
+      size: 850906
     - path: src/train.py
       hash: md5
-      md5: 9b50b4510ae0d88e366d1eb8c1192d46
-      size: 9997
+      md5: 0092899b639a3ca92bd9284e4f6fff9f
+      size: 11207
     params:
       params.yaml:
         train:
+          window_months: 6
           val_fraction: 0.2
           max_iter: 300
           learning_rate: 0.05
@@ -39,31 +43,31 @@ stages:
     outs:
     - path: metrics/train.json
       hash: md5
-      md5: 0de6c23f66bc52dcf23ac981790aec18
-      size: 88
+      md5: 8a82ca8a213923f7e0c76eda0bc9d3e4
+      size: 90
     - path: outputs/train_run.json
       hash: md5
-      md5: 8e3f2479138759e12d36d26198b71e0d
+      md5: 8147ac4b9c621b3285fb0119e14926f5
       size: 114
   promote:
     cmd: python src/promote.py
     deps:
     - path: data/processed/reference.csv
       hash: md5
-      md5: fc7d423afbce5699a61ac1a8acc533b8
-      size: 562742
+      md5: 11e40c60d906dcbd0ebad321fcd221e0
+      size: 850906
     - path: outputs/train_run.json
       hash: md5
-      md5: 8e3f2479138759e12d36d26198b71e0d
+      md5: 8147ac4b9c621b3285fb0119e14926f5
       size: 114
     - path: src/promote.py
       hash: md5
-      md5: 2c03f515d7bfcbc08a2c6542f5249768
-      size: 6004
+      md5: 56b2930b9e21135e323ec528be9e577b
+      size: 6141
     - path: src/train.py
       hash: md5
-      md5: 9b50b4510ae0d88e366d1eb8c1192d46
-      size: 9997
+      md5: 0092899b639a3ca92bd9284e4f6fff9f
+      size: 11207
     params:
       params.yaml:
         promote:
@@ -73,5 +77,5 @@ stages:
     outs:
     - path: metrics/promote.json
       hash: md5
-      md5: ad86fd951a371789c0c4f5205c046c3d
-      size: 125
+      md5: 63d12ae68ed582ea66a4499513f1a11c
+      size: 128
