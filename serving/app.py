@@ -14,8 +14,12 @@ Run from the project root (MLflow server must be running):
 Then open http://127.0.0.1:8000/docs for an interactive test page.
 """
 
+import json
+import logging
 import os
+import sys
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import Literal
 
 import mlflow
@@ -53,6 +57,9 @@ class HourFeatures(BaseModel):
     atemp: float = Field(ge=0, le=1, description="normalised feels-like temperature")
     hum: float = Field(ge=0, le=1, description="normalised humidity")
     windspeed: float = Field(ge=0, le=1, description="normalised wind speed")
+    # NOT a model input. The hour this prediction is for, logged so the monitor can
+    # later join the prediction with the true rental count once it is known.
+    event_time: datetime | None = Field(default=None, description="e.g. 2012-06-01T08:00:00")
 
 
 class PredictRequest(BaseModel):
@@ -62,6 +69,22 @@ class PredictRequest(BaseModel):
 class PredictResponse(BaseModel):
     predictions: list[float]
     model_version: str      # which model answered: traceability for every prediction
+
+
+# ---------------------------------------------------------------------------
+# Prediction log: one JSON line per predicted row, written to stdout.
+# Containers should log to stdout, not to files: a pod's files disappear when it is
+# replaced, and there are several replicas. Kubernetes collects every pod's stdout
+# (`kubectl logs`), and in production a log collector would ship it to central storage.
+# The drift monitor later reads these lines as its "current" data: what the model
+# actually saw in production, not what we assume it saw.
+# ---------------------------------------------------------------------------
+prediction_log = logging.getLogger("predictions")
+prediction_log.setLevel(logging.INFO)
+if not prediction_log.handlers:
+    _handler = logging.StreamHandler(sys.stdout)
+    _handler.setFormatter(logging.Formatter("%(message)s"))   # the line is pure JSON
+    prediction_log.addHandler(_handler)
 
 
 # ---------------------------------------------------------------------------
@@ -99,10 +122,20 @@ def health() -> dict:
 @app.post("/predict", response_model=PredictResponse)
 def predict(request: PredictRequest) -> PredictResponse:
     # Turn the validated JSON rows into the same table shape the model saw in training.
-    X = pd.DataFrame([row.model_dump() for row in request.rows])[FEATURES]
+    X = pd.DataFrame([row.model_dump() for row in request.rows])[FEATURES]   # event_time dropped here
     preds = state["model"].predict(X)
     # Rentals can't be negative; round to whole bikes.
-    return PredictResponse(
-        predictions=[max(0.0, round(float(p))) for p in preds],
-        model_version=state["version"],
-    )
+    predictions = [max(0.0, round(float(p))) for p in preds]
+
+    logged_at = datetime.now(timezone.utc).isoformat()
+    for row, features, prediction in zip(request.rows, X.to_dict(orient="records"), predictions):
+        prediction_log.info(json.dumps({
+            "type": "prediction",          # lets the monitor pick these lines out of all logs
+            "logged_at": logged_at,
+            "event_time": row.event_time.isoformat() if row.event_time else None,
+            "model_version": state["version"],
+            **features,
+            "prediction": prediction,
+        }))
+
+    return PredictResponse(predictions=predictions, model_version=state["version"])

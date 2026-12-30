@@ -1,0 +1,6 @@
+# Separate environment for the drift monitor.
+# Evidently 0.7.23 imports a private pandas function that was removed in pandas 3,
+# so it needs pandas 2.x, while training and serving use pandas 3.1.2. Giving the
+# monitor its own environment avoids the conflict without downgrading anything else.
+evidently==0.7.23
+pandas==2.3.3

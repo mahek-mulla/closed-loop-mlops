@@ -18,7 +18,7 @@ spec:
     spec:
       containers:
         - name: api
-          image: bike-api:0.1
+          image: bike-api:0.3
           # Use the image loaded into the node; never try to download it.
           # (Default for a fixed tag anyway; written out so it's explicit.)
           imagePullPolicy: IfNotPresent

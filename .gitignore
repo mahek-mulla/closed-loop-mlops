@@ -6,3 +6,6 @@ __pycache__/
 mlflow.db
 mlartifacts/
 .pytest_cache/
+data/monitoring/
+monitoring/reports/
+.venv-monitor/

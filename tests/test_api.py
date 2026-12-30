@@ -5,6 +5,9 @@ so it is replaced with a fake that puts a dummy model into the app's state. This
 OUR code (validation, response format) in isolation: a unit test, not an integration test.
 """
 
+import json
+import logging
+
 import numpy as np
 import pytest
 from fastapi.testclient import TestClient
@@ -66,3 +69,28 @@ def test_predict_rejects_missing_field(client):
 
 def test_predict_rejects_empty_request(client):
     assert client.post("/predict", json={"rows": []}).status_code == 422
+
+
+def test_every_predicted_row_is_logged_as_json(client, caplog):
+    caplog.set_level(logging.INFO, logger="predictions")
+    client.post("/predict", json={"rows": [VALID_ROW, dict(VALID_ROW, hr=3)]})
+    lines = [json.loads(r.getMessage()) for r in caplog.records if r.name == "predictions"]
+    assert len(lines) == 2                              # one line per row, not per request
+    assert lines[0]["type"] == "prediction"
+    assert lines[0]["hr"] == 8 and lines[0]["prediction"] == 100.0
+    assert lines[1]["prediction"] == 0.0
+    assert lines[0]["model_version"] == "test"
+
+
+def test_event_time_is_logged_but_not_used_as_a_feature(client, caplog):
+    caplog.set_level(logging.INFO, logger="predictions")
+    row = dict(VALID_ROW, event_time="2012-06-01T08:00:00")
+    r = client.post("/predict", json={"rows": [row]})
+    assert r.status_code == 200
+    line = json.loads([rec for rec in caplog.records if rec.name == "predictions"][0].getMessage())
+    assert line["event_time"] == "2012-06-01T08:00:00"
+
+
+def test_invalid_event_time_is_rejected(client):
+    row = dict(VALID_ROW, event_time="not-a-date")
+    assert client.post("/predict", json={"rows": [row]}).status_code == 422
