@@ -1,7 +1,11 @@
 # Settings for the pipeline. DVC tracks these values: changing one reruns only
 # the stages that use it, and the values are versioned in Git with the code.
+split:
+  cutoff: "2012-01-01"  # rows before this date = data available for training ("the past")
+
 train:
-  val_fraction: 0.2     # share of 2011 (the latest part) held back for validation
+  window_months: null   # train only on the last N months before the cutoff (null = all of it)
+  val_fraction: 0.2     # share of the training window (its latest part) held back for validation
   max_iter: 300         # number of trees
   learning_rate: 0.05   # how much each new tree may correct the previous ones
   max_depth: 8          # how complex each tree may get

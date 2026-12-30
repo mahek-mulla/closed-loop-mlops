@@ -42,6 +42,7 @@ from train import (
     load_data,
     load_params,
     time_split,
+    training_window,
 )
 
 PARAMS_FILE = Path("params.yaml")
@@ -60,8 +61,9 @@ def main() -> None:
     mlflow.set_tracking_uri(TRACKING_URI)
     client = MlflowClient()
 
-    # --- Evaluation data: same cut as in train.py, so neither model trained on it ---
-    train_df, val_df = time_split(load_data(DATA_FILE), load_params()["val_fraction"])
+    # --- Evaluation data: same window and cut as in train.py, so neither model trained on it.
+    # After a retrain this is RECENT data: exactly where the old champion should struggle.
+    train_df, val_df = time_split(training_window(load_data(DATA_FILE)), load_params()["val_fraction"])
     X_val, y_val = val_df[FEATURES], val_df[TARGET]
 
     # Naive baseline (average per hour of the day), the minimum any model must beat.

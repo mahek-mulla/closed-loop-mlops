@@ -80,11 +80,30 @@ def load_data(path: Path) -> pd.DataFrame:
     return df.sort_values(["dteday", "hr"]).reset_index(drop=True)
 
 
-def load_params(path: Path = PARAMS_FILE) -> dict:
-    """Read the 'train' section of params.yaml."""
+def load_params(path: Path = PARAMS_FILE, section: str = "train") -> dict:
+    """Read one section of params.yaml (default: 'train')."""
     if not path.exists():
         raise FileNotFoundError(f"{path} not found.")
-    return yaml.safe_load(path.read_text())["train"]
+    return yaml.safe_load(path.read_text())[section]
+
+
+def training_window(df: pd.DataFrame) -> pd.DataFrame:
+    """Keep only the last `window_months` months before the cutoff (a sliding window).
+
+    Why: the backtest showed that with concept drift, old data hurts. Adding H1 2012 to
+    all of 2011 left the July 2012 error unchanged (2011 behaviour dominated), while
+    training on the last 6 months cut it by ~40%. `null` keeps all the data.
+    train.py and promote.py both call this, so they always agree on the window.
+    """
+    window_months = load_params()["window_months"]
+    if window_months is None:
+        return df
+    cutoff = pd.Timestamp(load_params(section="split")["cutoff"])
+    start = cutoff - pd.DateOffset(months=window_months)
+    window = df[df["dteday"] >= start].reset_index(drop=True)
+    if window.empty:
+        raise ValueError(f"No training data between {start.date()} and {cutoff.date()}.")
+    return window
 
 
 def git_commit() -> str:
@@ -126,7 +145,7 @@ def time_split(df: pd.DataFrame, val_fraction: float) -> tuple[pd.DataFrame, pd.
 def main() -> None:
     args = parse_args()
     params = load_params()
-    df = load_data(args.input)
+    df = training_window(load_data(args.input))
     train_df, val_df = time_split(df, params["val_fraction"])
 
     # Separate inputs (X) from the answer (y). This X / y naming is the usual convention.
@@ -195,6 +214,9 @@ def main() -> None:
         mlflow.set_tags({
             "git_commit": git_commit(),
             "data_version": data_version(),
+            "cutoff": load_params(section="split")["cutoff"],
+            "train_period": f"{train_df['dteday'].min().date()} to {train_df['dteday'].max().date()}",
+            "val_period": f"{val_df['dteday'].min().date()} to {val_df['dteday'].max().date()}",
             "features": ",".join(FEATURES),
         })
 

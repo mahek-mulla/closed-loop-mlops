@@ -1,9 +1,11 @@
 stages:
   split:
-    cmd: python src/split_data.py
+    cmd: python src/split_data.py --cutoff ${split.cutoff}
     deps:
     - data/raw/hour.csv
     - src/split_data.py
+    params:
+    - split.cutoff
     outs:
     - data/processed
   train:
