@@ -4,3 +4,5 @@
 # monitor its own environment avoids the conflict without downgrading anything else.
 evidently==0.7.23
 pandas==2.3.3
+requests==2.34.2   # read the champion's validation MAE from the MLflow REST API
+PyYAML==6.0.5      # read thresholds from params.yaml
